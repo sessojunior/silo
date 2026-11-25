@@ -4,6 +4,13 @@
   Ambiente: http://localhost/silo/admin (Docker) / http://localhost:3000/silo/admin (dev)
 ================================================================================
 
+VERIFICAÇÃO LOCAL REEXECUTADA (2026-11-25):
+  [OK] Backend: 703 testes passam, 6 pulados.
+  [OK] Frontend: 138 testes passam; typecheck e lint passam.
+  [OK] Ruff, formatação, mypy, OpenAPI e configurações Docker passam.
+  [NOTA] Avisos restantes são depreciações de dependências de teste; não houve
+      falha funcional.
+
 AUDITORIA DE CONCLUSAO (2026-11-11):
   Este bloco supersede os numeros historicos abaixo. Login com senha foi
   considerado validado pelo usuario e nao foi reaberto.
