@@ -1,17 +1,23 @@
 ================================================================================
   CHECKLIST DE TESTES E AUDITORIA — SILO
-  Data: 2026-08-10  |  Atualizado: 2026-11-11
+  Data: 2026-08-10  |  Atualizado: 2026-11-30
   Ambiente: http://localhost/silo/admin (Docker) / http://localhost:3000/silo/admin (dev)
 ================================================================================
 
-VERIFICAÇÃO LOCAL REEXECUTADA (2026-11-25):
+VERIFICAÇÃO LOCAL REEXECUTADA (2026-11-30):
   [OK] Backend: 703 testes passam, 6 pulados.
-  [OK] Frontend: 138 testes passam; typecheck e lint passam.
+  [OK] Frontend: 140 testes passam; typecheck e lint passam.
   [OK] Ruff, formatação, mypy, OpenAPI e configurações Docker passam.
   [NOTA] Avisos restantes são depreciações de dependências de teste; não houve
       falha funcional.
 
 AUDITORIA DE CONCLUSAO (2026-11-11):
+  [OK] Verificação local de 2026-11-30 adicionou cobertura frontend para
+  estado vazio, busca e filtro de status da página de contatos.
+  [OK] A configuração do Vitest usa vitest.config.mts para evitar o warning
+  de carregamento ESM sem alterar opções de teste ou lógica de produção.
+  [NOTA] Avisos de depreciação restantes vêm de starlette/fastapi/Authlib e
+  httpx; permanecem documentados, sem upgrade ou supressão nesta rodada.
   Este bloco supersede os numeros historicos abaixo. Login com senha foi
   considerado validado pelo usuario e nao foi reaberto.
   [OK] Backend: 703 testes passam, 6 pulados; mypy sem erros; Ruff sem erros; Compose valido.
@@ -647,9 +653,10 @@ LEGENDA:
 ================================================================================
 
   13.1 Lista
+      [x] Estado vazio de contatos: mensagem e CTA para criar o primeiro contato (teste frontend)
       [x] API: GET /contacts → 200 OK com items[] (nome, email, role, team, active)
-      [x] Campo de busca (API: search tested)
-      [x] Filtro de status (API: filter tested)
+      [x] Campo de busca (API + teste frontend: search tested)
+      [x] Filtro de status (API + teste frontend: filter tested)
       [x] Stats cards — API retorna lista completa para contagem
       [x] Botao "Novo contato" — API: POST → 201 Created
           [x] Criar — API: nome, email, role, team, active → 201

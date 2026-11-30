@@ -11,7 +11,7 @@ apps/frontend/
 ├── package.json
 ├── next.config.ts
 ├── tsconfig.json
-├── vitest.config.ts
+├── vitest.config.mts
 ├── public/
 │   └── images/
 ├── src/

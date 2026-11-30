@@ -290,7 +290,7 @@ Documentação interativa disponível em `http://localhost:4000/docs` (Swagger) 
 
 - **Lint:** `ruff check .` + `ruff format --check .`
 - **Type check:** `mypy src`
-- **Testes:** `pytest -q` (518 passando, zero falhas)
+- **Testes:** `pytest -q` (703 passando, 6 ignorados na verificação local de 2026-11-30)
 - **Formato:** LF, newline ao final de cada arquivo
 - **Imports:** `from __future__ import annotations` em todos os arquivos
 - **Tipagem:** Estrita com mypy, Pydantic para validação de dados
@@ -313,3 +313,18 @@ uv run --locked pytest -q --cov=silo       # Cobertura
 uv run --locked silo-openapi-export        # Exportar OpenAPI
 uv run uvicorn silo.api.main:app --reload  # Dev server
 ```
+
+### Avisos conhecidos na suíte local
+
+As execuções locais podem emitir avisos de depreciação originados pelas
+dependências:
+
+- `starlette`/`fastapi` avisam sobre o uso de `httpx` no `TestClient` e a
+  configuração futura `httpx2`;
+- Authlib avisa sobre `authlib.jose` e sua migração futura para `joserfc`.
+
+Eles não são falhas do código do SILO. O filtro específico em
+`silo.auth.oauth` é preexistente e cobre apenas a importação tardia usada na
+validação do token; os avisos da suíte continuam visíveis. Não houve upgrade
+ou supressão global nesta rodada, para evitar alteração de comportamento sem
+validação de compatibilidade.

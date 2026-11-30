@@ -335,4 +335,52 @@ describe("ContactsPage", () => {
     expect(parseJsonBody(deleteCall?.[1]?.body)).toEqual({ id: "contact-1" });
     expect(getContacts()).toHaveLength(1);
   });
+
+  it("shows the empty state and creation call-to-action when no contacts exist", async () => {
+    const { fetchMock } = createContactsFetchMock([]);
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<ContactsPage />);
+
+    expect(await screen.findByText("Nenhum contato cadastrado")).toBeInTheDocument();
+    expect(screen.getByText("Comece criando o primeiro contato da organização.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Criar primeiro contato" })).toBeInTheDocument();
+  });
+
+  it("filters contacts by search text and active status", async () => {
+    const inactiveContact: Contact = {
+      ...initialContact,
+      id: "contact-2",
+      name: "Contato Beta",
+      email: "contato.beta@example.com",
+      active: false,
+    };
+    const { fetchMock } = createContactsFetchMock([initialContact, inactiveContact]);
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<ContactsPage />);
+
+    await screen.findByText("Contato Alfa");
+    expect(screen.getByText("Contato Beta")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText("Buscar contatos..."), {
+      target: { value: "Beta" },
+    });
+
+    expect(screen.queryByText("Contato Alfa")).not.toBeInTheDocument();
+    expect(screen.getByText("Contato Beta")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText("Buscar contatos..."), {
+      target: { value: "" },
+    });
+    expect(screen.getByText("Contato Alfa")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Todos os status" }));
+
+    const inactiveOption = await screen.findByRole("option", { name: "Apenas inativos" });
+    fireEvent.click(inactiveOption);
+
+    expect(screen.queryByText("Contato Alfa")).not.toBeInTheDocument();
+    expect(screen.getByText("Contato Beta")).toBeInTheDocument();
+  });
 });
