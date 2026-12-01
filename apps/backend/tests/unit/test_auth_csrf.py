@@ -17,10 +17,11 @@ def test_csrf_blocks_untrusted_origin_when_session_cookie_is_present() -> None:
     def mutate() -> dict[str, bool]:
         return {"success": True}
 
-    response = TestClient(app).post(
+    client = TestClient(app)
+    client.cookies.set("silo_session", "token")
+    response = client.post(
         "/api/mutate",
         headers={"Origin": "https://evil.example"},
-        cookies={"silo_session": "token"},
     )
 
     assert response.status_code == 403
@@ -39,11 +40,12 @@ def test_csrf_allows_trusted_origin_and_non_session_requests() -> None:
         return {"success": True}
 
     client = TestClient(app)
+    client.cookies.set("better-auth.session_token", "token")
     trusted = client.post(
         "/api/mutate",
         headers={"Origin": "http://localhost:3000"},
-        cookies={"better-auth.session_token": "token"},
     )
+    client.cookies.clear()
     no_cookie = client.post("/api/mutate", headers={"Origin": "https://evil.example"})
 
     assert trusted.status_code == 200

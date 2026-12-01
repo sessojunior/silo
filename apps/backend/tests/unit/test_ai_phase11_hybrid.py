@@ -134,17 +134,22 @@ def _fake_runtime_context(
 async def test_scope_detection_uses_structured_model_fallback_when_heuristics_are_ambiguous() -> (
     None
 ):
-    runtime_context = _fake_runtime_context(
-        create_engine("sqlite+pysqlite:///:memory:", future=True).connect(),
-        model_runtime=FakeChatPort(
-            response='{"scope":"reports","confidence":0.81,"reason":"pedido de panorama"}'
-        ),
-        embedding_provider=_RaisingEmbeddingProvider(),
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        future=True,
     )
+    with engine.connect() as connection:
+        runtime_context = _fake_runtime_context(
+            connection,
+            model_runtime=FakeChatPort(
+                response='{"scope":"reports","confidence":0.81,"reason":"pedido de panorama"}'
+            ),
+            embedding_provider=_RaisingEmbeddingProvider(),
+        )
 
-    scope, confidence = await assistant_service._detect_scope(
-        "Resumo de relatórios e projetos", runtime_context
-    )
+        scope, confidence = await assistant_service._detect_scope(
+            "Resumo de relatórios e projetos", runtime_context
+        )
 
     assert scope == "reports"
     assert confidence == 0.65
@@ -289,7 +294,10 @@ async def test_search_silo_knowledge_truncates_large_documents_and_keeps_determi
 async def test_agent_decide_executa_tool_hibrida_e_registra_resultado(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    engine = create_engine("sqlite+pysqlite:///:memory:", future=True)
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        future=True,
+    )
     connection = engine.connect()
     runtime_context = _fake_runtime_context(
         connection,
@@ -326,13 +334,18 @@ async def test_agent_decide_executa_tool_hibrida_e_registra_resultado(
     assert "agent_decide" in state["progress"]
     assert state["supplemental_results"]["knowledgeSearch"]["items"][0]["id"] == "manual-1"
     assert state["remaining_steps"] == 22
+    connection.close()
+    engine.dispose()
 
 
 @pytest.mark.asyncio
 async def test_agent_decide_executa_tool_hibrida_fora_do_event_loop(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    engine = create_engine("sqlite+pysqlite:///:memory:", future=True)
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        future=True,
+    )
     connection = engine.connect()
     runtime_context = _fake_runtime_context(
         connection,
@@ -391,6 +404,8 @@ async def test_agent_decide_executa_tool_hibrida_fora_do_event_loop(
 
     assert worker_execution == [True]
     assert generated_embeddings == [(0.5,) * 768]
+    connection.close()
+    engine.dispose()
 
 
 @pytest.mark.asyncio
@@ -424,6 +439,8 @@ async def test_synthesize_once_respeita_orcamento_de_prompt_sem_chamar_modelo() 
     assert state["answer"] == state["generation"]["errorMessage"]
     assert state["generation"]["status"] == "error"
     assert "limite de contexto" in state["generation"]["errorMessage"]
+    connection.close()
+    engine.dispose()
 
 
 @pytest.mark.asyncio
@@ -461,6 +478,8 @@ async def test_synthesize_once_aceita_saida_estruturada_e_rejeita_troca_de_numer
     assert state["answer"] == "Resumo final melhorado"
     assert state["generation"]["status"] == "success"
     assert state["synthesis_context_summary"] == "scope=general"
+    connection.close()
+    engine.dispose()
 
 
 @pytest.mark.asyncio
@@ -498,6 +517,8 @@ async def test_synthesize_once_rejeita_saida_estruturada_que_altera_numeros() ->
     assert state["answer"] == state["generation"]["errorMessage"]
     assert state["generation"]["status"] == "error"
     assert "formato inválido" in state["generation"]["errorMessage"]
+    connection.close()
+    engine.dispose()
 
 
 def test_build_response_usa_context_summary_da_sintese(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -525,6 +546,8 @@ def test_build_response_usa_context_summary_da_sintese(monkeypatch: pytest.Monke
     response = assistant_service._build_response_from_state(state, runtime_context)
 
     assert response["contextSummary"] == state["synthesis_context_summary"]
+    runtime_context.connection.close()
+    engine.dispose()
 
 
 def test_build_response_nao_publica_etapas_de_execucao_como_raciocinio(
@@ -559,6 +582,8 @@ def test_build_response_nao_publica_etapas_de_execucao_como_raciocinio(
     response = assistant_service._build_response_from_state(state, runtime_context)
 
     assert response["thinking"] is None
+    runtime_context.connection.close()
+    engine.dispose()
 
 
 def test_build_response_nao_expoe_thinking_em_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -592,6 +617,8 @@ def test_build_response_nao_expoe_thinking_em_fallback(monkeypatch: pytest.Monke
 
     assert response["generation"]["status"] == "fallback"
     assert response["thinking"] is None
+    runtime_context.connection.close()
+    engine.dispose()
 
 
 def test_canonical_trajectory_mapeia_plano_publico() -> None:
@@ -710,7 +737,11 @@ def test_sanitized_observability_removes_prompt_payloads_and_keeps_safe_metrics(
 async def test_execute_required_data_tools_usa_duas_conexoes_em_paralelo_para_reports(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    engine = create_engine("sqlite+pysqlite:///:memory:", future=True)
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        future=True,
+        connect_args={"check_same_thread": False},
+    )
     base_connection = engine.connect()
     connection_count = 0
 
@@ -780,6 +811,8 @@ async def test_execute_required_data_tools_usa_duas_conexoes_em_paralelo_para_re
     }
     assert len(call_order) == 8
     assert any(entry.endswith(":start") for entry in call_order)
+    base_connection.close()
+    engine.dispose()
 
 
 @pytest.mark.asyncio
@@ -850,7 +883,11 @@ async def test_execute_required_data_tools_covers_scope_branches(
     entities: dict[str, object],
     include_comparison: bool,
 ) -> None:
-    engine = create_engine("sqlite+pysqlite:///:memory:", future=True)
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        future=True,
+        connect_args={"check_same_thread": False},
+    )
     connection = engine.connect()
     runtime_context = _fake_runtime_context(
         connection,
@@ -920,13 +957,19 @@ async def test_execute_required_data_tools_covers_scope_branches(
     assert set(state["required_results"]) == expected_keys
     assert state["errors"] == []
     assert state["dataset_manifests"] == []
+    connection.close()
+    engine.dispose()
 
 
 @pytest.mark.asyncio
 async def test_model_questions_consult_active_procedure_knowledge(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    engine = create_engine("sqlite+pysqlite:///:memory:", future=True)
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        future=True,
+        connect_args={"check_same_thread": False},
+    )
     connection = engine.connect()
     runtime_context = _fake_runtime_context(
         connection,
@@ -979,6 +1022,8 @@ async def test_model_questions_consult_active_procedure_knowledge(
     assert state["required_results"]["knowledgeSearch"]["items"][0]["source"] == (
         "procedure_attachment"
     )
+    connection.close()
+    engine.dispose()
 
 
 def test_list_model_interventions_ignora_intervencoes_em_branco(
@@ -1046,6 +1091,7 @@ def test_list_model_interventions_ignora_intervencoes_em_branco(
         result = assistant_tools.list_model_interventions(
             connection, product_ids=["product-1"], limit=20
         )
+    engine.dispose()
 
     assert [item["id"] for item in result["items"]] == ["activity-filled"]
 

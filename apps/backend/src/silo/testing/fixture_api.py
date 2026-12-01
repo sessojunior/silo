@@ -2882,9 +2882,14 @@ async def api_router(path: str, request: Request) -> Response:
         if upload is None:
             return _error("Arquivo nao enviado", status=400)
 
-        image_url = "/uploads/avatars/profile-upload.png"
-        current_user.image = image_url
-        return _success({"imageUrl": image_url}, message="Imagem alterada com sucesso!")
+        try:
+            image_url = "/uploads/avatars/profile-upload.png"
+            current_user.image = image_url
+            return _success({"imageUrl": image_url}, message="Imagem alterada com sucesso!")
+        finally:
+            close_upload = getattr(upload, "close", None)
+            if close_upload is not None:
+                await close_upload()
 
     if (
         api_path in {"/api/admin/users/profile-image", "/api/users/profile-image"}

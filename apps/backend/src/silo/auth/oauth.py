@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 import secrets
-import warnings
 from dataclasses import dataclass
 from datetime import timedelta
 from urllib.parse import urlencode
 
 import httpx
 from authlib.integrations.httpx_client import OAuth2Client  # type: ignore[import-untyped]
-from authlib.oidc.core import CodeIDToken  # type: ignore[import-untyped]
 from fastapi import Request, Response
+from joserfc import jwk, jwt
 from sqlalchemy import and_, delete, insert, select, update
 from sqlalchemy.engine import Connection
 
@@ -196,21 +195,15 @@ def validate_google_identity(
     if not isinstance(id_token, str) or not id_token:
         raise ValueError("google token response did not include id_token")
 
-    warnings.filterwarnings("ignore", message="authlib.jose module is deprecated.*")
-    from authlib.jose import JsonWebKey, jwt  # type: ignore[import-untyped]
-
     jwks = httpx.get(GOOGLE_JWKS_ENDPOINT, timeout=10).json()
-    key_set = JsonWebKey.import_key_set(jwks)
-    claims = jwt.decode(
-        id_token,
-        key_set,
-        claims_cls=CodeIDToken,
-        claims_options={
-            "iss": {"values": ["https://accounts.google.com", "accounts.google.com"]},
-            "aud": {"values": [settings.google.client_id]},
-        },
-    )
-    claims.validate(leeway=60)
+    key_set = jwk.KeySet.import_key_set(jwks)
+    token_data = jwt.decode(id_token, key_set)
+    claims = token_data.claims
+    jwt.JWTClaimsRegistry(
+        leeway=60,
+        iss={"essential": True, "values": ["https://accounts.google.com", "accounts.google.com"]},
+        aud={"essential": True, "values": [settings.google.client_id]},
+    ).validate(claims)
     if claims.get("nonce") != expected_nonce:
         raise ValueError("google id_token nonce mismatch")
 

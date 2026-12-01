@@ -3,10 +3,11 @@ from __future__ import annotations
 from datetime import datetime
 from types import SimpleNamespace
 
-import authlib.jose as jose
 import pytest
 from fastapi import FastAPI, Request, Response
 from fastapi.testclient import TestClient
+from joserfc import jwk, jwt
+from joserfc.errors import InvalidClaimError
 from sqlalchemy import Boolean, Column, DateTime, MetaData, String, Table, create_engine, select
 
 from silo.auth import oauth as oauth_module
@@ -441,9 +442,18 @@ def test_google_oauth_validate_identity_and_token_exchange_branches(
         }
     )
 
-    class _FakeClaims(dict):
-        def validate(self, leeway: int) -> None:
-            self["validatedLeeway"] = leeway
+    class _FakeToken:
+        def __init__(self) -> None:
+            self.claims = {
+                "iss": "https://accounts.google.com",
+                "aud": "google-client-id",
+                "nonce": "nonce-1",
+                "sub": "google-sub-1",
+                "email": "USER@Example.Test",
+                "email_verified": True,
+                "name": "User One",
+                "picture": "https://example.test/avatar.png",
+            }
 
     jwks_payload = {"keys": [{"kty": "oct", "k": "AA"}]}
     captured: dict[str, object] = {}
@@ -453,27 +463,16 @@ def test_google_oauth_validate_identity_and_token_exchange_branches(
         "get",
         lambda url, timeout: SimpleNamespace(json=lambda: jwks_payload),
     )
-    monkeypatch.setattr(jose.JsonWebKey, "import_key_set", lambda jwks: jwks)
+    monkeypatch.setattr(jwk.KeySet, "import_key_set", lambda jwks: jwks)
 
-    def _fake_decode(id_token, key_set, claims_cls, claims_options):
+    def _fake_decode(id_token, key_set, algorithms=None, registry=None):
         captured["id_token"] = id_token
         captured["key_set"] = key_set
-        captured["claims_cls"] = claims_cls
-        captured["claims_options"] = claims_options
-        claims = _FakeClaims(
-            {
-                "nonce": "nonce-1",
-                "sub": "google-sub-1",
-                "email": "USER@Example.Test",
-                "email_verified": True,
-                "name": "User One",
-                "picture": "https://example.test/avatar.png",
-            }
-        )
-        claims.validate(60)
-        return claims
+        captured["algorithms"] = algorithms
+        captured["registry"] = registry
+        return _FakeToken()
 
-    monkeypatch.setattr(jose.jwt, "decode", _fake_decode)
+    monkeypatch.setattr(jwt, "decode", _fake_decode)
 
     identity = oauth_module.validate_google_identity(
         settings=settings,
@@ -488,14 +487,27 @@ def test_google_oauth_validate_identity_and_token_exchange_branches(
         picture="https://example.test/avatar.png",
     )
     assert captured["id_token"] == "id-token-1"
-    assert captured["claims_cls"] is oauth_module.CodeIDToken
-    assert captured["claims_options"]["aud"]["values"] == ["google-client-id"]
+    assert captured["algorithms"] is None
 
     with pytest.raises(ValueError, match="nonce mismatch"):
         oauth_module.validate_google_identity(
             settings=settings,
             token={"id_token": "id-token-1"},
             expected_nonce="different-nonce",
+        )
+
+    monkeypatch.setattr(
+        jwt,
+        "decode",
+        lambda id_token, key_set, algorithms=None, registry=None: SimpleNamespace(
+            claims={**_FakeToken().claims, "iss": "https://attacker.example"}
+        ),
+    )
+    with pytest.raises(InvalidClaimError):
+        oauth_module.validate_google_identity(
+            settings=settings,
+            token={"id_token": "id-token-1"},
+            expected_nonce="nonce-1",
         )
 
     class _FakeOAuth2Client:
@@ -529,3 +541,54 @@ def test_google_oauth_validate_identity_and_token_exchange_branches(
     assert captured["oauth_client"]["client_id"] == "google-client-id"
     assert captured["grant_type"] == "authorization_code"
     assert captured["code"] == "code-1"
+
+
+def test_google_identity_uses_real_joserfc_jwks_validation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = load_settings(
+        {
+            "DATABASE_URL": "postgresql://prod-user:prod-pass@db:5432/silo",
+            "APP_URL_DEV": "http://localhost:3000",
+            "GOOGLE_CLIENT_ID": "google-client-id",
+            "GOOGLE_CLIENT_SECRET": "google-client-secret",
+            "UPLOADS_DIR": "C:/tmp/silo-uploads",
+            "ALLOWED_EMAIL_DOMAINS": "example.test",
+        }
+    )
+    private_key = jwk.RSAKey.generate_key()
+    public_key = private_key.as_dict(private=False)
+    public_key["kid"] = "local-google-key"
+    id_token = jwt.encode(
+        {"alg": "RS256", "kid": "local-google-key"},
+        {
+            "iss": "https://accounts.google.com",
+            "aud": "google-client-id",
+            "nonce": "nonce-1",
+            "sub": "google-sub-1",
+            "email": "user@example.test",
+            "email_verified": True,
+            "name": "User One",
+        },
+        private_key,
+    )
+
+    monkeypatch.setattr(
+        oauth_module.httpx,
+        "get",
+        lambda url, timeout: SimpleNamespace(json=lambda: {"keys": [public_key]}),
+    )
+
+    identity = oauth_module.validate_google_identity(
+        settings=settings,
+        token={"id_token": id_token},
+        expected_nonce="nonce-1",
+    )
+
+    assert identity == GoogleIdentity(
+        sub="google-sub-1",
+        email="user@example.test",
+        email_verified=True,
+        name="User One",
+        picture=None,
+    )

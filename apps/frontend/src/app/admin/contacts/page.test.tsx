@@ -241,7 +241,11 @@ describe("ContactsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /novo contato/i }));
 
     const createDialog = await screen.findByRole("dialog", { name: "Novo Contato" });
-    fireEvent.change(within(createDialog).getByPlaceholderText("Ex: Dr. João Silva"), {
+    const createNameInput = within(createDialog).getByPlaceholderText("Ex: Dr. João Silva");
+    await waitFor(() => {
+      expect(createNameInput).toHaveValue("");
+    });
+    fireEvent.change(createNameInput, {
       target: { value: "Contato Beta" },
     });
     fireEvent.change(within(createDialog).getByPlaceholderText("Ex: Pesquisador Sênior"), {
@@ -257,6 +261,9 @@ describe("ContactsPage", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Contato Beta")).toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Novo Contato" })).not.toBeInTheDocument();
     });
 
     expect(getContacts()).toHaveLength(2);
@@ -275,8 +282,15 @@ describe("ContactsPage", () => {
     fireEvent.click(within(contactRow as HTMLTableRowElement).getByTitle("Editar contato"));
 
     const editDialog = await screen.findByRole("dialog", { name: "Editar Contato" });
-    fireEvent.change(within(editDialog).getByPlaceholderText("Ex: Dr. João Silva"), {
+    const nameInput = within(editDialog).getByPlaceholderText("Ex: Dr. João Silva");
+    await waitFor(() => {
+      expect(nameInput).toHaveValue("Contato Alfa");
+    });
+    fireEvent.change(nameInput, {
       target: { value: "Contato Alfa Revisado" },
+    });
+    await waitFor(() => {
+      expect(nameInput).toHaveValue("Contato Alfa Revisado");
     });
     fireEvent.change(within(editDialog).getByPlaceholderText("joao.silva@inpe.br"), {
       target: { value: "ALFA.REVISADO@EXAMPLE.COM" },

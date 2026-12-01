@@ -1,26 +1,28 @@
 ================================================================================
   CHECKLIST DE TESTES E AUDITORIA — SILO
-  Data: 2026-08-10  |  Atualizado: 2026-11-30
+  Data: 2026-08-10  |  Atualizado: 2026-12-01
   Ambiente: http://localhost/silo/admin (Docker) / http://localhost:3000/silo/admin (dev)
 ================================================================================
 
-VERIFICAÇÃO LOCAL REEXECUTADA (2026-11-30):
-  [OK] Backend: 703 testes passam, 6 pulados.
+VERIFICAÇÃO LOCAL REEXECUTADA (2026-12-01):
+  [OK] Backend: 704 testes passam, 6 pulados.
   [OK] Frontend: 140 testes passam; typecheck e lint passam.
   [OK] Ruff, formatação, mypy, OpenAPI e configurações Docker passam.
-  [NOTA] Avisos restantes são depreciações de dependências de teste; não houve
-      falha funcional.
+  [OK] Suíte Python sem avisos de depreciação: httpx2 no TestClient, cookies
+      configurados no cliente e JWT Google migrado de authlib.jose para joserfc.
+  [OK] Auditoria rigorosa `pytest -W error`: 704 testes passam sem avisos de
+      recurso; teardown SQLite e uploads temporários foram corrigidos.
 
 AUDITORIA DE CONCLUSAO (2026-11-11):
-  [OK] Verificação local de 2026-11-30 adicionou cobertura frontend para
+  [OK] Verificação local de 2026-12-01 adicionou cobertura frontend para
   estado vazio, busca e filtro de status da página de contatos.
   [OK] A configuração do Vitest usa vitest.config.mts para evitar o warning
   de carregamento ESM sem alterar opções de teste ou lógica de produção.
-  [NOTA] Avisos de depreciação restantes vêm de starlette/fastapi/Authlib e
-  httpx; permanecem documentados, sem upgrade ou supressão nesta rodada.
+  [OK] Avisos de depreciação do Starlette/FastAPI/Authlib corrigidos sem filtro
+  global; compatibilidade coberta pela suíte local de autenticação e CSRF.
   Este bloco supersede os numeros historicos abaixo. Login com senha foi
   considerado validado pelo usuario e nao foi reaberto.
-  [OK] Backend: 703 testes passam, 6 pulados; mypy sem erros; Ruff sem erros; Compose valido.
+  [OK] Backend: 704 testes passam, 6 pulados; mypy sem erros; Ruff sem erros; Compose valido.
   [OK] Frontend: 138 testes passam; typecheck, lint e build passam.
   [OK] Seguranca: Python sem vulnerabilidades conhecidas; Node sem high/critical.
   [OK] Preferencias IA: somente chat/assistente por usuario; MCP/modelo globais.

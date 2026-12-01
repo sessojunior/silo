@@ -290,7 +290,7 @@ Documentação interativa disponível em `http://localhost:4000/docs` (Swagger) 
 
 - **Lint:** `ruff check .` + `ruff format --check .`
 - **Type check:** `mypy src`
-- **Testes:** `pytest -q` (703 passando, 6 ignorados na verificação local de 2026-11-30)
+- **Testes:** `pytest -q` (704 passando, 6 ignorados na verificação local de 2026-12-01)
 - **Formato:** LF, newline ao final de cada arquivo
 - **Imports:** `from __future__ import annotations` em todos os arquivos
 - **Tipagem:** Estrita com mypy, Pydantic para validação de dados
@@ -314,17 +314,13 @@ uv run --locked silo-openapi-export        # Exportar OpenAPI
 uv run uvicorn silo.api.main:app --reload  # Dev server
 ```
 
-### Avisos conhecidos na suíte local
+### Avisos da suíte local
 
-As execuções locais podem emitir avisos de depreciação originados pelas
-dependências:
+A suíte local não emite mais os avisos de depreciação do Starlette/FastAPI e
+Authlib. O ambiente de desenvolvimento usa `httpx2` para o `TestClient`, os
+testes configuram cookies no cliente e a validação dos tokens Google usa
+`joserfc` em vez do módulo legado `authlib.jose`.
 
-- `starlette`/`fastapi` avisam sobre o uso de `httpx` no `TestClient` e a
-  configuração futura `httpx2`;
-- Authlib avisa sobre `authlib.jose` e sua migração futura para `joserfc`.
-
-Eles não são falhas do código do SILO. O filtro específico em
-`silo.auth.oauth` é preexistente e cobre apenas a importação tardia usada na
-validação do token; os avisos da suíte continuam visíveis. Não houve upgrade
-ou supressão global nesta rodada, para evitar alteração de comportamento sem
-validação de compatibilidade.
+A auditoria rigorosa com `pytest -W error` também passa: o teardown dos testes
+fecha engines/conexões SQLite, inclusive as usadas por ferramentas em threads,
+e os fixtures multipart fecham os uploads temporários.
